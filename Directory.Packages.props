@@ -9,8 +9,8 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.0" />
     <!-- LMSupply Integration -->
-    <PackageVersion Include="LMSupply.Generator" Version="0.143.0" />
-    <PackageVersion Include="LMSupply.Generator.Onnx" Version="0.143.0" />
+    <PackageVersion Include="LMSupply.Generator" Version="0.144.0" />
+    <PackageVersion Include="LMSupply.Generator.Onnx" Version="0.144.0" />
     <!-- Sample/Demo Dependencies -->
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.0" />
