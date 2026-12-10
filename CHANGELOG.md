@@ -8,6 +8,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.143.0 -> 0.144.0, `LMSupply.Generator.Onnx` 0.143.0 -> 0.144.0. No source changes.
+- Re-pinned third-party packages: `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options` 11.0.0 -> 11.0.1.
 
 ## [0.26.0] - 2026-12-01
 
