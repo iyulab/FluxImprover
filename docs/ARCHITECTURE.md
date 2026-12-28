@@ -47,7 +47,7 @@ RAG system performance directly depends on data quality. FluxImprover acts as a 
 | **QA Generation** | Generate Question-Answer pairs for RAG evaluation |
 | **Quality Evaluation** | Faithfulness, Relevancy, Answerability metrics |
 | **Chunk Enrichment** | Add summaries, keywords, metadata |
-| **Chunk Filtering** | 3-stage assessment with self-reflection |
+| **Chunk Filtering** | The model rates each chunk against the query |
 | **Query Preprocessing** | Normalize, expand, classify queries |
 | **Question Suggestion** | Generate follow-up questions from context |
 | **Contextual Enrichment** | Document-level context (Anthropic pattern) |
@@ -133,7 +133,7 @@ FluxImprover/
 │       │   ├── QAFilterService.cs
 │       │   └── QAPipeline.cs
 │       │
-│       ├── ChunkFiltering/                 # 3-stage filtering
+│       ├── ChunkFiltering/                 # Rating and dropping retrieved chunks
 │       │   ├── IChunkFilteringService.cs
 │       │   └── ChunkFilteringService.cs
 │       │
@@ -244,7 +244,7 @@ public sealed record CompletionOptions
 ### Filtering & Preprocessing
 | Service | Purpose |
 |---------|---------|
-| `ChunkFilteringService` | 3-stage chunk assessment |
+| `ChunkFilteringService` | Rate chunks against a query |
 | `QueryPreprocessingService` | Normalize, expand, classify queries |
 
 ### Advanced Services
@@ -258,28 +258,13 @@ public sealed record CompletionOptions
 
 ## 6. Chunk Filtering Pipeline
 
-3-stage assessment with self-reflection and critic validation:
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                  Chunk Filtering Pipeline                    │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐   │
-│  │   Stage 1    │───▶│   Stage 2    │───▶│   Stage 3    │   │
-│  │   Initial    │    │    Self      │    │   Critic     │   │
-│  │  Assessment  │    │  Reflection  │    │  Validation  │   │
-│  └──────────────┘    └──────────────┘    └──────────────┘   │
-│         │                   │                   │            │
-│         ▼                   ▼                   ▼            │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐   │
-│  │ Evaluate     │    │ Review own   │    │ Independent  │   │
-│  │ quality &    │    │ assessment   │    │ validation   │   │
-│  │ relevance    │    │ for errors   │    │ of scores    │   │
-│  └──────────────┘    └──────────────┘    └──────────────┘   │
-│                                                              │
-│                      Final Score & Decision                  │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    C[Chunk + query] --> M[Model rates 0.0 to 1.0]
+    M -->|a rating| S[Score]
+    M -->|failed or unreadable| R[Text rules: word overlap] --> S
+    K[Your criteria] --> S
+    S --> D{At least MinRelevanceScore?}
 ```
 
 ---

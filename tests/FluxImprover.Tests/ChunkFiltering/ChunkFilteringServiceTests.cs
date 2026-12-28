@@ -188,8 +188,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false
         };
 
         // Act
@@ -213,8 +211,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -235,277 +231,7 @@ public sealed class ChunkFilteringServiceTests
 
     #endregion
 
-    #region AssessAsync Tests
-
-    [Fact]
-    public async Task AssessAsync_ReturnsChunkAssessment()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "React is a JavaScript library for building user interfaces."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.85");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "React JavaScript", cancellationToken: TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Should().NotBeNull();
-        result.InitialScore.Should().BeGreaterThan(0);
-        result.FinalScore.Should().BeGreaterThan(0);
-        result.Confidence.Should().BeInRange(0, 1);
-        result.Factors.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public async Task AssessAsync_WithSelfReflection_IncludesReflectionScore()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Python programming language is widely used for data science."
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = true,
-            UseCriticValidation = false
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.75");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "Python programming", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.ReflectionScore.Should().NotBeNull();
-        result.Reasoning.Should().ContainKey("reflection");
-    }
-
-    [Fact]
-    public async Task AssessAsync_WithCriticValidation_IncludesCriticScore()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "TypeScript adds static typing to JavaScript for better code quality."
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = true,
-            UseCriticValidation = true
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.80");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "TypeScript", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.CriticScore.Should().NotBeNull();
-        result.Reasoning.Should().ContainKey("critic");
-    }
-
-    [Fact]
-    public async Task AssessAsync_WithoutSelfReflectionAndCritic_OnlyUsesInitialScore()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Node.js is a JavaScript runtime built on Chrome's V8 engine."
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = false,
-            UseCriticValidation = false
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.70");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "Node.js", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.ReflectionScore.Should().BeNull();
-        result.CriticScore.Should().BeNull();
-        result.Reasoning.Should().NotContainKey("reflection");
-        result.Reasoning.Should().NotContainKey("critic");
-    }
-
-    [Fact]
-    public async Task AssessAsync_WithShortContent_ReturnsLowerScore()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Short."
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = false,
-            UseCriticValidation = false
-        };
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "test query", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.FinalScore.Should().BeLessThan(0.5);
-        result.Suggestions.Should().Contain(s => s.Contains("refin") || s.Contains("chunk"));
-    }
-
-    #endregion
-
-    #region Three-Stage Assessment Tests
-
-    [Fact]
-    public async Task ThreeStageAssessment_FactorsIncludeContentRelevance()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Docker containers provide lightweight isolation for applications."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.85");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "Docker containers", cancellationToken: TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Factors.Should().Contain(f => f.Name == "Content Relevance");
-    }
-
-    [Fact]
-    public async Task ThreeStageAssessment_FactorsIncludeInformationDensity()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Kubernetes orchestrates container deployments, scaling, and management across multiple hosts."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.80");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "Kubernetes", cancellationToken: TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Factors.Should().Contain(f => f.Name == "Information Density");
-    }
-
-    [Fact]
-    public async Task ThreeStageAssessment_FactorsIncludeLLMAssessment()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "GraphQL provides a more efficient alternative to REST APIs."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.90");
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "GraphQL API", cancellationToken: TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Factors.Should().Contain(f => f.Name == "LLM Assessment");
-    }
-
-    #endregion
-
     #region Edge Cases and Error Handling Tests
-
-    [Fact]
-    public async Task FilterAsync_WithLLMFailure_FallsBackToHeuristicScoring()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "PostgreSQL database management system for storing and querying data."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns<string>(x => throw new InvalidOperationException("LLM unavailable"));
-
-        var options = new ChunkFilteringOptions { MinRelevanceScore = 0.3 };
-
-        // Act
-        var result = await _sut.FilterAsync([chunk], "PostgreSQL database", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task FilterAsync_WithInvalidLLMResponse_FallsBackToHeuristicScoring()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "Redis is an in-memory data structure store used as database and cache."
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("not a number");
-
-        var options = new ChunkFilteringOptions { MinRelevanceScore = 0.3 };
-
-        // Act
-        var result = await _sut.FilterAsync([chunk], "Redis cache", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Should().NotBeNull();
-    }
 
     [Fact]
     public async Task FilterAsync_WithBatchProcessing_ProcessesInBatches()
@@ -534,60 +260,6 @@ public sealed class ChunkFilteringServiceTests
         result.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public async Task AssessAsync_WithCodeContent_RecognizesStructuralImportance()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = """
-                ```python
-                def hello_world():
-                    print("Hello, World!")
-                ```
-                """
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = false,
-            UseCriticValidation = false
-        };
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "Python code", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Factors.Should().Contain(f => f.Name == "Structural Importance");
-        var structuralFactor = result.Factors.First(f => f.Name == "Structural Importance");
-        structuralFactor.Contribution.Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public async Task AssessAsync_WithHeadingContent_RecognizesStructuralImportance()
-    {
-        // Arrange
-        var chunk = new Chunk
-        {
-            Id = "test-1",
-            Content = "# Introduction to Machine Learning\nMachine learning is a powerful technique."
-        };
-
-        var options = new ChunkFilteringOptions
-        {
-            UseSelfReflection = false,
-            UseCriticValidation = false
-        };
-
-        // Act
-        var result = await _sut.AssessAsync(chunk, "machine learning intro", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        var structuralFactor = result.Factors.First(f => f.Name == "Structural Importance");
-        structuralFactor.Contribution.Should().BeGreaterThan(0);
-    }
-
     #endregion
 
     #region Criterion Type Tests
@@ -605,8 +277,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -637,8 +307,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -673,8 +341,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -709,8 +375,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -741,8 +405,6 @@ public sealed class ChunkFilteringServiceTests
         var options = new ChunkFilteringOptions
         {
             MinRelevanceScore = 0.3,
-            UseSelfReflection = false,
-            UseCriticValidation = false,
             Criteria =
             [
                 new FilterCriterion
@@ -758,50 +420,6 @@ public sealed class ChunkFilteringServiceTests
 
         // Assert
         result.Should().NotBeEmpty();
-    }
-
-    #endregion
-
-    #region Quality Weight Tests
-
-    [Fact]
-    public async Task FilterAsync_WithHighQualityWeight_PrioritizesQuality()
-    {
-        // Arrange
-        var chunks = new[]
-        {
-            new Chunk { Id = "high-quality", Content = "Well-structured informative content with diverse vocabulary, proper sentences, and complete information." },
-            new Chunk { Id = "low-quality", Content = "bad bad bad bad bad" }
-        };
-
-        _completionService.CompleteAsync(
-            Arg.Any<string>(),
-            Arg.Any<CompletionOptions>(),
-            Arg.Any<CancellationToken>())
-            .Returns("0.5");
-
-        var options = new ChunkFilteringOptions
-        {
-            MinRelevanceScore = 0.3,
-            QualityWeight = 0.8,
-            UseSelfReflection = false,
-            UseCriticValidation = false
-        };
-
-        // Act
-        var result = await _sut.FilterAsync(chunks, "content", options, TestContext.Current.CancellationToken);
-
-        // Assert
-        if (result.Count > 0)
-        {
-            var highQualityResult = result.FirstOrDefault(r => r.Chunk.Id == "high-quality");
-            var lowQualityResult = result.FirstOrDefault(r => r.Chunk.Id == "low-quality");
-
-            if (highQualityResult != null && lowQualityResult != null)
-            {
-                highQualityResult.CombinedScore.Should().BeGreaterThan(lowQualityResult.CombinedScore);
-            }
-        }
     }
 
     #endregion

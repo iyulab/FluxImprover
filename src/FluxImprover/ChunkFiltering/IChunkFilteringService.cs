@@ -4,8 +4,7 @@ using FluxImprover.Options;
 namespace FluxImprover.ChunkFiltering;
 
 /// <summary>
-/// LLM-based chunk filtering service with 3-stage assessment.
-/// Provides intelligent filtering for RAG retrieval quality improvement.
+/// Drops retrieved chunks that do not help to answer a query, by asking a model to rate each one.
 /// </summary>
 public interface IChunkFilteringService
 {
@@ -13,7 +12,7 @@ public interface IChunkFilteringService
     /// Filters chunks based on relevance and quality using LLM assessment.
     /// </summary>
     /// <param name="chunks">Chunks to filter.</param>
-    /// <param name="query">Query or context for relevance assessment. Can be null for quality-only filtering.</param>
+    /// <param name="query">Query or context for relevance assessment. Without one no model is called, and text rules rate the chunk's quality.</param>
     /// <param name="options">Filtering options. Uses defaults if null.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Filtered and scored chunks.</returns>
@@ -24,7 +23,7 @@ public interface IChunkFilteringService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Performs 3-stage assessment on a single chunk.
+    /// Rates a single chunk without deciding whether to keep it.
     /// </summary>
     /// <param name="chunk">Chunk to assess.</param>
     /// <param name="query">Query context for relevance evaluation.</param>

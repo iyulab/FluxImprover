@@ -6,7 +6,7 @@
 public sealed record ChunkFilteringOptions
 {
     /// <summary>
-    /// Minimum relevance score to retain chunk (0.0 to 1.0).
+    /// Minimum combined score to retain a chunk (0.0 to 1.0).
     /// Default is 0.7.
     /// </summary>
     public double MinRelevanceScore { get; init; } = 0.7;
@@ -17,23 +17,16 @@ public sealed record ChunkFilteringOptions
     public int? MaxChunks { get; init; }
 
     /// <summary>
-    /// Whether to use self-reflection stage for improved accuracy.
-    /// Default is true.
+    /// How many characters of a chunk the model is shown; the rest is cut off. Null (the default) shows the whole chunk.
     /// </summary>
-    public bool UseSelfReflection { get; init; } = true;
+    public int? MaxContentLength { get; init; }
 
     /// <summary>
-    /// Whether to use critic validation stage for final verification.
-    /// Default is true.
-    /// </summary>
-    public bool UseCriticValidation { get; init; } = true;
-
-    /// <summary>
-    /// Quality weight vs relevance weight (0.0 to 1.0).
+    /// How much the text rules' rating of the text itself counts next to the relevance (0.0 to 1.0).
     /// 0 = pure relevance, 1 = pure quality.
-    /// Default is 0.3.
+    /// Default is 0: the model's rating decides alone.
     /// </summary>
-    public double QualityWeight { get; init; } = 0.3;
+    public double QualityWeight { get; init; }
 
     /// <summary>
     /// Whether to preserve document order after filtering.
@@ -48,7 +41,7 @@ public sealed record ChunkFilteringOptions
     public int BatchSize { get; init; } = 5;
 
     /// <summary>
-    /// Specific filtering criteria to apply.
+    /// Your own criteria, scored by text rules and weighed against the model's rating (weight 1).
     /// </summary>
     public IReadOnlyList<FilterCriterion> Criteria { get; init; } = [];
 }
@@ -69,12 +62,12 @@ public sealed record FilterCriterion
     public object? Value { get; init; }
 
     /// <summary>
-    /// Weight of this criterion (0.0 to 1.0).
+    /// Weight of this criterion against the rating, which has a weight of 1.
     /// </summary>
     public double Weight { get; init; } = 1.0;
 
     /// <summary>
-    /// Whether this criterion is mandatory (chunk fails if not met).
+    /// Whether this criterion is mandatory: a chunk that scores below 0.5 on it is dropped, whatever its combined score.
     /// </summary>
     public bool IsMandatory { get; init; }
 }

@@ -1,54 +1,45 @@
 ﻿namespace FluxImprover.Models;
 
 /// <summary>
-/// Detailed assessment result of a chunk from 3-stage evaluation.
+/// How a chunk was rated, and by what.
 /// </summary>
 public sealed record ChunkAssessment
 {
     /// <summary>
-    /// Initial assessment score from Stage 1.
+    /// The relevance score (0.0 to 1.0): the rating of <see cref="ScoreSource"/>, weighed with your criteria if you gave any.
     /// </summary>
-    public double InitialScore { get; init; }
+    public double Score { get; init; }
 
     /// <summary>
-    /// Score after self-reflection (Stage 2). Null if reflection was skipped.
+    /// Whether the model rated the chunk, or text rules did because there was no query or the model gave no rating.
     /// </summary>
-    public double? ReflectionScore { get; init; }
+    public AssessmentSource ScoreSource { get; init; }
 
     /// <summary>
-    /// Score after critic validation (Stage 3). Null if validation was skipped.
+    /// Why the model's rating is missing although a query was given; null when it is not.
     /// </summary>
-    public double? CriticScore { get; init; }
+    public string? ModelFailure { get; init; }
 
     /// <summary>
-    /// Final consolidated score across all stages.
-    /// </summary>
-    public double FinalScore { get; init; }
-
-    /// <summary>
-    /// Confidence in the assessment (0.0 to 1.0).
-    /// </summary>
-    public double Confidence { get; init; }
-
-    /// <summary>
-    /// Key factors contributing to the assessment.
+    /// The single scores behind the result, each 0.0 to 1.0.
     /// </summary>
     public IReadOnlyList<AssessmentFactor> Factors { get; init; } = [];
-
-    /// <summary>
-    /// Suggestions for improving chunk quality.
-    /// </summary>
-    public IReadOnlyList<string> Suggestions { get; init; } = [];
-
-    /// <summary>
-    /// Stage-by-stage reasoning explanations.
-    /// </summary>
-    public IReadOnlyDictionary<string, string> Reasoning { get; init; } =
-        new Dictionary<string, string>();
 }
 
 /// <summary>
-/// Factor contributing to chunk assessment.
+/// What a chunk's score comes from.
+/// </summary>
+public enum AssessmentSource
+{
+    /// <summary>Rules over the text: word overlap with the query, or the chunk's quality when there is no query.</summary>
+    Rules,
+
+    /// <summary>The model's rating of the chunk against the query.</summary>
+    Model
+}
+
+/// <summary>
+/// One score of a chunk assessment.
 /// </summary>
 public sealed record AssessmentFactor
 {
@@ -58,7 +49,7 @@ public sealed record AssessmentFactor
     public required string Name { get; init; }
 
     /// <summary>
-    /// Score contribution (-1.0 to 1.0).
+    /// The factor's score (0.0 to 1.0).
     /// </summary>
     public double Contribution { get; init; }
 

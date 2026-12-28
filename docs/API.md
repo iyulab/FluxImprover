@@ -152,18 +152,20 @@ Console.WriteLine($"Keywords: {string.Join(", ", enriched.Keywords ?? [])}");
 
 ### IChunkFilteringService
 
-3-stage LLM-based chunk assessment with self-reflection and critic validation.
+Rates chunks against a query with one model call per chunk and drops the ones below the bar.
 
 ```csharp
 public interface IChunkFilteringService
 {
-    Task<ChunkAssessment> AssessAsync(
-        Chunk chunk,
+    Task<IReadOnlyList<FilteredChunk>> FilterAsync(
+        IEnumerable<Chunk> chunks,
+        string? query,
         ChunkFilteringOptions? options = null,
         CancellationToken cancellationToken = default);
 
-    IAsyncEnumerable<ChunkAssessment> AssessBatchAsync(
-        IEnumerable<Chunk> chunks,
+    Task<ChunkAssessment> AssessAsync(
+        Chunk chunk,
+        string? query,
         ChunkFilteringOptions? options = null,
         CancellationToken cancellationToken = default);
 }
@@ -174,29 +176,19 @@ public interface IChunkFilteringService
 ```csharp
 public sealed record ChunkAssessment
 {
-    public required string ChunkId { get; init; }
-    public required double InitialScore { get; init; }
-    public double? ReflectedScore { get; init; }
-    public double? CriticScore { get; init; }
-    public required double FinalScore { get; init; }
-    public required bool ShouldInclude { get; init; }
-    public string? Reasoning { get; init; }
+    public double Score { get; init; }                  // 0.0 to 1.0
+    public AssessmentSource ScoreSource { get; init; }  // Model, or Rules when there was no query or no readable rating
+    public string? ModelFailure { get; init; }          // why the model's rating is missing
+    public IReadOnlyList<AssessmentFactor> Factors { get; init; }
 }
 ```
 
-#### Example
-
-```csharp
-var assessment = await services.ChunkFiltering.AssessAsync(chunk, new ChunkFilteringOptions
-{
-    MinimumScore = 0.6,
-    EnableSelfReflection = true,
-    EnableCriticValidation = true
-});
-
-Console.WriteLine($"Final Score: {assessment.FinalScore:P0}");
-Console.WriteLine($"Should Include: {assessment.ShouldInclude}");
-```
+- **The model's rating decides.** It reads the whole chunk (cut it with `MaxContentLength`) and answers with one number.
+- **Text rules stand in when it gave none** — the call failed, or the reply held no number from 0 to 1: the share of the query's words found in the
+  chunk. `ScoreSource` is then `Rules` and `ModelFailure` says why. Without a query no model is called and rules rate the text itself (repeats, whole
+  sentences, headings).
+- **Your own `Criteria`** (keyword, recency, file type, …) are scored by rules and weighed against the rating, which has a weight of 1; one with
+  `IsMandatory` drops a chunk that scores below 0.5 on it. `QualityWeight` (default 0) mixes in the rules' rating of the text.
 
 ---
 
@@ -652,9 +644,13 @@ public sealed record QuestionSuggestionOptions
 ```csharp
 public sealed record ChunkFilteringOptions
 {
-    public double MinimumScore { get; init; } = 0.6;
-    public bool EnableSelfReflection { get; init; } = true;
-    public bool EnableCriticValidation { get; init; } = true;
+    public double MinRelevanceScore { get; init; } = 0.7;
+    public int? MaxChunks { get; init; }
+    public int? MaxContentLength { get; init; }      // null: the model reads the whole chunk
+    public double QualityWeight { get; init; }          // 0: the text rules do not shift the rating
+    public bool PreserveOrder { get; init; }         // false: best first; true: the order of the input
+    public int BatchSize { get; init; } = 5;         // chunks rated at the same time
+    public IReadOnlyList<FilterCriterion> Criteria { get; init; } = [];
 }
 ```
 

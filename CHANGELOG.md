@@ -6,7 +6,21 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking: the model's rating decides which chunks `ChunkFiltering` keeps.** It was one vote among several text rules, so a chunk the model rated 1.0 could
+  be dropped and one it rated 0.0 kept; a Korean chunk lost points for having no capital first letter. The «self-reflection» and «critic validation»
+  stages, which never called a model, are gone. Migration: delete `UseSelfReflection` and `UseCriticValidation`; read `ChunkAssessment.Score` instead of
+  `InitialScore`, `ReflectionScore`, `CriticScore` and `FinalScore`; `Confidence`, `Suggestions` and `Reasoning` have no successor (`Factors` has the single
+  scores). A bar tuned on the old scores has to be set anew. `QualityWeight` is 0 by default (was 0.3): the text rules no longer shift the rating.
+- **Breaking: results come best first** unless `PreserveOrder` is set, which now keeps the order of the input (before: only with a metadata `index`).
+
+### Added
+- **`ChunkAssessment.ScoreSource` and `ModelFailure`** say whether the model or text rules rated a chunk, and why the model did not.
+- **`ChunkFilteringOptions.MaxContentLength`**; by default the model reads the whole chunk (before: its first 500 characters).
+
 ### Fixed
+- **A chunk rating is read the same in every culture** (where a comma marks decimals, `0.1` was read as 1), and out of a short sentence (`Score: 0.1`).
+- **`FilterCriterion.IsMandatory` works**: a chunk that scores below 0.5 on such a criterion is dropped. It was never read.
 - **Breaking: a judgement the model did not give is no longer a score of 0.** `MetricResult.Score` is `double?` and `null` when the reply could not be
   read, held neither claims nor a score, or an input was empty; `IsEvaluated` says which it was and `Details["reason"]` why. A mean over a test set
   no longer falls when the grader is cut off or answers in prose. Migration: leave results with `IsEvaluated == false` out of an average, or ask

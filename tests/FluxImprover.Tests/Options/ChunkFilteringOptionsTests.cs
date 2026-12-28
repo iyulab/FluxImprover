@@ -15,9 +15,7 @@ public sealed class ChunkFilteringOptionsTests
         // Assert
         options.MinRelevanceScore.Should().Be(0.7);
         options.MaxChunks.Should().BeNull();
-        options.UseSelfReflection.Should().BeTrue();
-        options.UseCriticValidation.Should().BeTrue();
-        options.QualityWeight.Should().Be(0.3);
+        options.QualityWeight.Should().Be(0);
         options.PreserveOrder.Should().BeFalse();
         options.BatchSize.Should().Be(5);
         options.Criteria.Should().BeEmpty();
@@ -41,26 +39,6 @@ public sealed class ChunkFilteringOptionsTests
 
         // Assert
         options.MaxChunks.Should().Be(10);
-    }
-
-    [Fact]
-    public void UseSelfReflection_CanBeDisabled()
-    {
-        // Act
-        var options = new ChunkFilteringOptions { UseSelfReflection = false };
-
-        // Assert
-        options.UseSelfReflection.Should().BeFalse();
-    }
-
-    [Fact]
-    public void UseCriticValidation_CanBeDisabled()
-    {
-        // Act
-        var options = new ChunkFilteringOptions { UseCriticValidation = false };
-
-        // Assert
-        options.UseCriticValidation.Should().BeFalse();
     }
 
     [Fact]

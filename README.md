@@ -18,7 +18,7 @@ It acts as the **quality assurance and value-add layer**, leveraging Large Langu
 ### Key Capabilities
 
 * **Chunk Enrichment**: Uses LLMs to create concise **summaries** and relevant **keywords** for each chunk
-* **Chunk Filtering**: 3-stage LLM-based assessment with **self-reflection** and **critic validation** for intelligent retrieval filtering
+* **Chunk Filtering**: The model rates each retrieved chunk against the query, and the ones that do not help are dropped
 * **Query Preprocessing**: Normalizes, expands, and classifies queries with **synonym expansion** and **intent classification** for optimal retrieval
 * **QA Pair Generation**: Automatically generates **Golden QA datasets** from document chunks for RAG benchmarking
 * **Quality Assessment**: Provides **Faithfulness**, **Relevancy**, and **Answerability** evaluators, and **AnswerCoverage** — how much of a reference answer's facts an answer states
@@ -291,48 +291,40 @@ A metric switched off in `QAFilterOptions.Evaluation` is never requested; its sc
 apply. `QAGenerationOptions.DifficultyDistribution` asks the generator for an easy/medium/hard mix (a prompt instruction —
 the pairs do not record a difficulty).
 
-### 6. Filter Chunks with 3-Stage Assessment
+### 6. Filter Retrieved Chunks
 
-Use intelligent chunk filtering with self-reflection and critic validation:
+Drop the chunks that do not help to answer a query:
 
 ```csharp
 using FluxImprover.ChunkFiltering;
+using FluxImprover.Models;
 using FluxImprover.Options;
 
-var chunk = new Chunk
-{
-    Id = "chunk-1",
-    Content = "This is a detailed technical document about machine learning algorithms..."
-};
+Chunk[] retrieved =
+[
+    new() { Id = "a", Content = "The compressor stops when the discharge pressure exceeds 9 bar." },
+    new() { Id = "b", Content = "The warranty covers parts for two years." }
+];
 
-var filterOptions = new ChunkFilteringOptions
+// One model call per chunk; chunks below MinRelevanceScore (default 0.7) are dropped, the best comes first
+var kept = await improver.ChunkFiltering.FilterAsync(retrieved, "Why does the machine shut down?");
+foreach (var item in kept)
 {
-    MinRelevanceScore = 0.6,
-    UseSelfReflection = true,
-    UseCriticValidation = true
-};
-
-// Assess one chunk against a query with the 3-stage evaluation
-var assessment = await improver.ChunkFiltering.AssessAsync(chunk, "machine learning algorithms", filterOptions);
-
-Console.WriteLine($"Initial Score: {assessment.InitialScore:P0}");
-Console.WriteLine($"Reflection Score: {assessment.ReflectionScore:P0}");
-Console.WriteLine($"Critic Score: {assessment.CriticScore:P0}");
-Console.WriteLine($"Final Score: {assessment.FinalScore:P0} (confidence {assessment.Confidence:P0})");
-foreach (var (stage, reason) in assessment.Reasoning)
-{
-    Console.WriteLine($"{stage}: {reason}");
+    Console.WriteLine($"{item.Chunk.Id}: {item.CombinedScore:F2} ({item.Reason})");
 }
 
-// Or filter a set of chunks: chunks scoring below MinRelevanceScore are dropped
-var kept = await improver.ChunkFiltering.FilterAsync([chunk], "machine learning algorithms", filterOptions);
-Console.WriteLine($"Kept: {kept.Count}");
+// Or rate one chunk without deciding
+var assessment = await improver.ChunkFiltering.AssessAsync(retrieved[0], "Why does the machine shut down?");
+Console.WriteLine($"{assessment.Score:F2} from {assessment.ScoreSource}"); // Model, or Rules when the model gave no rating
+Console.WriteLine(assessment.ModelFailure ?? "the model answered");
 ```
 
-The 3-stage assessment process:
-1. **Initial Assessment**: LLM evaluates chunk quality and relevance
-2. **Self-Reflection**: LLM reviews its initial assessment for consistency
-3. **Critic Validation**: Independent LLM evaluation validates the assessment
+- **The model's rating decides.** It reads the whole chunk (cut it with `MaxContentLength`) and answers with one number.
+- **Text rules stand in when it gave none** — the call failed, or the reply held no number from 0 to 1: the share of the query's words found in the
+  chunk. `ScoreSource` is then `Rules` and `ModelFailure` says why. Without a query no model is called and rules rate the text itself (repeats, whole
+  sentences, headings).
+- **Your own `Criteria`** (keyword, recency, file type, …) are scored by rules and weighed against the rating, which has a weight of 1; one with
+  `IsMandatory` drops a chunk that scores below 0.5 on it. `QualityWeight` (default 0) mixes in the rules' rating of the text.
 
 ### 7. Preprocess Queries for Better Retrieval
 
@@ -446,7 +438,7 @@ object each method takes.
 | `Summarization` | `SummarizationService` / `ISummarizationService` | `SummarizeAsync`, `SummarizeBatchAsync` | Concise summaries from text |
 | `KeywordExtraction` | `KeywordExtractionService` / `IKeywordExtractionService` | `ExtractKeywordsAsync`, `ExtractKeywordsWithScoresAsync`, `ExtractKeywordsBatchAsync` | Relevant keywords |
 | `ChunkEnrichment` | `ChunkEnrichmentService` | `EnrichAsync`, `EnrichBatchAsync` (`EnrichmentOptions`) | Summary + keywords per chunk |
-| `ChunkFiltering` | `IChunkFilteringService` | `AssessAsync`, `FilterAsync` (`ChunkFilteringOptions`) | 3-stage assessment; `UseSelfReflection` / `UseCriticValidation` default on, `MinRelevanceScore` default 0.7 |
+| `ChunkFiltering` | `IChunkFilteringService` | `AssessAsync`, `FilterAsync` (`ChunkFilteringOptions`) | One model call per chunk; `MinRelevanceScore` default 0.7; `ScoreSource` says whether the model or text rules rated it |
 | `QueryPreprocessing` | `IQueryPreprocessingService` | `PreprocessAsync`, `PreprocessBatchAsync`, `ExpandWithSynonymsAsync`, `ClassifyIntentAsync`, `ExtractKeywordsAsync`, `ExtractEntitiesAsync` (`QueryPreprocessingOptions`) | Normalizes, expands, and classifies queries |
 | `Faithfulness` | `FaithfulnessEvaluator` | `EvaluateAsync(context, answer)`, `EvaluateBatchAsync` (`EvaluationOptions`) | Is the answer grounded in the context? |
 | `Relevancy` | `RelevancyEvaluator` | `EvaluateAsync(question, answer, context)`, `EvaluateBatchAsync` | Does the answer address the question? |
@@ -546,7 +538,7 @@ or llama.cpp server (GPUStack included); the default `None` sends nothing, so `O
 │                                                                     │
 │  ┌────────────────────┐  ┌─────────────────┐  ┌───────────────────┐│
 │  │   Chunk Filtering  │  │ Query Preproc.  │  │ Question Suggest. ││
-│  │  (3-Stage Assess.) │  │ (Expand/Intent) │  │                   ││
+│  │  (Model Rating)    │  │ (Expand/Intent) │  │                   ││
 │  └────────────────────┘  └─────────────────┘  └───────────────────┘│
 │                                                                     │
 │  ┌────────────────────┐  ┌─────────────────┐                       │
