@@ -125,11 +125,11 @@ public sealed class AnswerCoverageEvaluator
             var judged = new List<(string? Fact, string Verdict)>();
             foreach (var item in facts.EnumerateArray())
             {
-                var verdict = item.TryGetProperty("verdict", out var v) && v.ValueKind == JsonValueKind.String
-                    ? v.GetString()!.Trim().ToLowerInvariant()
-                    : "missing";
-                judged.Add((item.TryGetProperty("fact", out var f) ? f.GetString() : null,
-                    verdict is "supported" or "partial" ? verdict : "missing"));
+                var verdict = JudgeReply.Text(item, "verdict")?.Trim().ToLowerInvariant();
+                if (verdict is not ("supported" or "partial" or "missing"))
+                    return MetricResult.Failed(MetricName, "The response has a fact without a verdict");
+
+                judged.Add((JudgeReply.Text(item, "fact"), verdict));
             }
 
             if (judged.Count == 0)

@@ -336,7 +336,8 @@ public class AnswerabilityEvaluator
 public sealed record MetricResult
 {
     public required string MetricName { get; init; }
-    public required double Score { get; init; }  // 0.0 to 1.0
+    public required double? Score { get; init; }  // 0.0 to 1.0; null: the model gave no readable judgement
+    public bool IsEvaluated { get; }  // Score is not null
     public IReadOnlyDictionary<string, object?> Details { get; init; }  // empty when EvaluationOptions.IncludeDetails = false
     public double PassThreshold { get; init; } = 0.5;  // set from EvaluationOptions.PassThreshold
     public bool IsPassed { get; }  // Score >= PassThreshold
@@ -419,10 +420,12 @@ public class QAPipeline
 ```csharp
 public sealed record QAPipelineResult
 {
-    public required string ChunkId { get; init; }
-    public required int GeneratedCount { get; init; }
-    public required int FilteredCount { get; init; }
-    public required IReadOnlyList<QAPair> QAPairs { get; init; }
+    public IReadOnlyList<GeneratedQAPair> QAPairs { get; init; }       // passed the thresholds
+    public IReadOnlyList<GeneratedQAPair> NotEvaluated { get; init; }  // the model gave no readable judgement
+    public int GeneratedCount { get; init; }
+    public int FilteredCount { get; init; }     // passed
+    public int FilteredOutCount { get; }        // judged and below a threshold
+    public double PassRate { get; }             // passed / judged
 }
 ```
 

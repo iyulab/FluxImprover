@@ -36,11 +36,11 @@ public sealed class AnswerCoverageEvaluatorTests
     }
 
     [Fact]
-    public async Task Given_facts_are_sent_in_order_and_an_unknown_verdict_counts_as_missing()
+    public async Task Given_facts_are_sent_in_order()
     {
         string? prompt = null;
         _completionService.CompleteAsync(Arg.Do<string>(p => prompt = p), Arg.Any<CompletionOptions>(), Arg.Any<CancellationToken>())
-            .Returns(@"{""facts"": [{""fact"": ""A"", ""verdict"": ""supported""}, {""fact"": ""B"", ""verdict"": ""maybe""}]}");
+            .Returns(@"{""facts"": [{""fact"": ""A"", ""verdict"": ""supported""}, {""fact"": ""B"", ""verdict"": ""Missing""}]}");
 
         var result = await _sut.EvaluateAsync("answer text", ["A", "B"], cancellationToken: TestContext.Current.CancellationToken);
 
@@ -53,8 +53,8 @@ public sealed class AnswerCoverageEvaluatorTests
     [Fact]
     public async Task Empty_inputs_and_a_response_without_facts_fail_without_calling_or_scoring()
     {
-        (await _sut.EvaluateAsync("", "reference", cancellationToken: TestContext.Current.CancellationToken)).Score.Should().Be(0);
-        (await _sut.EvaluateAsync("answer", Array.Empty<string>(), cancellationToken: TestContext.Current.CancellationToken)).Score.Should().Be(0);
+        (await _sut.EvaluateAsync("", "reference", cancellationToken: TestContext.Current.CancellationToken)).Score.Should().BeNull();
+        (await _sut.EvaluateAsync("answer", Array.Empty<string>(), cancellationToken: TestContext.Current.CancellationToken)).Score.Should().BeNull();
         await _completionService.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default, TestContext.Current.CancellationToken);
 
         Respond(@"{""facts"": []}");

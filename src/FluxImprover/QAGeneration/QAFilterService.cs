@@ -29,7 +29,10 @@ public class QAFilterService
     /// <param name="pairs">평가할 QA 쌍 목록</param>
     /// <param name="options">필터링 옵션</param>
     /// <param name="cancellationToken">취소 토큰</param>
-    /// <returns>품질 기준을 통과한 QA 쌍 목록</returns>
+    /// <returns>
+    /// 품질 기준을 통과한 QA 쌍 목록. 평가하지 못한 쌍은 통과하지 않는다 — 그 쌍이 필요하면 <see cref="EvaluateBatchAsync"/> 로 평가하고
+    /// <see cref="QAPairEvaluation.NotEvaluated"/> 를 본다.
+    /// </returns>
     public virtual async Task<IReadOnlyList<GeneratedQAPair>> FilterAsync(
         IReadOnlyList<GeneratedQAPair> pairs,
         QAFilterOptions? options = null,
@@ -39,23 +42,13 @@ public class QAFilterService
             return [];
 
         options ??= new QAFilterOptions();
-        var evaluation = options.Evaluation ?? new EvaluationOptions();
-
-        // Pairs without context are skipped, as before.
-        var withContext = pairs.Where(p => !string.IsNullOrWhiteSpace(p.Context)).ToList();
-        var evaluated = await BoundedBatch.RunAsync(
-            withContext,
-            BoundedBatch.Parallelism(evaluation.EnableParallelProcessing, evaluation.MaxDegreeOfParallelism),
-            (pair, ct) => EvaluateAsync(pair, evaluation, ct),
-            cancellationToken).ConfigureAwait(false);
-
-        return evaluated
-            .Where(p => p.Evaluation?.PassesThresholds(
-                options.MinFaithfulness,
-                options.MinRelevancy,
-                options.MinAnswerability) == true)
-            .ToList();
+        var evaluated = await EvaluateBatchAsync(pairs, options.Evaluation, cancellationToken).ConfigureAwait(false);
+        return evaluated.Where(p => Passes(p, options)).ToList();
     }
+
+    /// <summary>평가를 마친 쌍이 기준을 통과하는지.</summary>
+    internal static bool Passes(GeneratedQAPair pair, QAFilterOptions options)
+        => pair.Evaluation?.PassesThresholds(options.MinFaithfulness, options.MinRelevancy, options.MinAnswerability) == true;
 
     /// <summary>
     /// QA 쌍을 평가합니다 (필터링 없음).
@@ -63,7 +56,8 @@ public class QAFilterService
     /// <param name="pair">평가할 QA 쌍</param>
     /// <param name="options">
     /// 평가 옵션 (기본값: null = <see cref="EvaluationOptions"/> 기본값). 꺼진 메트릭(<see cref="EvaluationOptions.EnableFaithfulness"/> 등)은
-    /// 요청되지 않고 그 점수는 <c>null</c> 로 남는다.
+    /// 요청되지 않고 그 점수는 <c>null</c> 로 남는다. 요청했지만 평가하지 못한 메트릭도 <c>null</c> 이며 <see cref="QAPairEvaluation.NotEvaluated"/> 에
+    /// 이름이 남는다.
     /// </param>
     /// <param name="cancellationToken">취소 토큰</param>
     /// <returns>평가 결과가 포함된 QA 쌍</returns>
@@ -78,15 +72,13 @@ public class QAFilterService
 
         if (string.IsNullOrWhiteSpace(pair.Context))
         {
-            return pair with
-            {
-                Evaluation = new QAPairEvaluation
-                {
-                    Faithfulness = options.EnableFaithfulness ? 0 : null,
-                    Relevancy = options.EnableRelevancy ? 0 : null,
-                    Answerability = options.EnableAnswerability ? 0 : null
-                }
-            };
+            string?[] requested =
+            [
+                options.EnableFaithfulness ? nameof(QAPairEvaluation.Faithfulness) : null,
+                options.EnableRelevancy ? nameof(QAPairEvaluation.Relevancy) : null,
+                options.EnableAnswerability ? nameof(QAPairEvaluation.Answerability) : null
+            ];
+            return pair with { Evaluation = new QAPairEvaluation { NotEvaluated = [.. requested.OfType<string>()] } };
         }
 
         // The enabled metrics run in parallel; a disabled one is never requested.
@@ -100,7 +92,7 @@ public class QAFilterService
             ? _answerabilityEvaluator.EvaluateAsync(pair.Context, pair.Question, options, cancellationToken)
             : null;
 
-        await Task.WhenAll(new[] { faithfulnessTask, relevancyTask, answerabilityTask }.OfType<Task<MetricResult>>())
+        var results = await Task.WhenAll(new[] { faithfulnessTask, relevancyTask, answerabilityTask }.OfType<Task<MetricResult>>())
             .ConfigureAwait(false);
 
         return pair with
@@ -109,7 +101,8 @@ public class QAFilterService
             {
                 Faithfulness = faithfulnessTask is null ? null : (await faithfulnessTask.ConfigureAwait(false)).Score,
                 Relevancy = relevancyTask is null ? null : (await relevancyTask.ConfigureAwait(false)).Score,
-                Answerability = answerabilityTask is null ? null : (await answerabilityTask.ConfigureAwait(false)).Score
+                Answerability = answerabilityTask is null ? null : (await answerabilityTask.ConfigureAwait(false)).Score,
+                NotEvaluated = [.. results.Where(r => !r.IsEvaluated).Select(r => r.MetricName)]
             }
         };
     }

@@ -85,13 +85,15 @@ public sealed class RelevancyEvaluatorTests
     }
 
     [Fact]
-    public async Task EvaluateAsync_WithEmptyQuestion_ReturnsZeroScore()
+    public async Task EvaluateAsync_WithEmptyQuestion_IsNotEvaluated()
     {
         // Arrange & Act
         var result = await _sut.EvaluateAsync(string.Empty, "Some answer", cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
+        result.IsEvaluated.Should().BeFalse();
+        result.IsPassed.Should().BeFalse();
         await _completionService.DidNotReceive().CompleteAsync(
             Arg.Any<string>(),
             Arg.Any<CompletionOptions>(),
@@ -99,13 +101,15 @@ public sealed class RelevancyEvaluatorTests
     }
 
     [Fact]
-    public async Task EvaluateAsync_WithEmptyAnswer_ReturnsZeroScore()
+    public async Task EvaluateAsync_WithEmptyAnswer_IsNotEvaluated()
     {
         // Arrange & Act
         var result = await _sut.EvaluateAsync("What is X?", string.Empty, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
+        result.IsEvaluated.Should().BeFalse();
+        result.IsPassed.Should().BeFalse();
     }
 
     [Fact]

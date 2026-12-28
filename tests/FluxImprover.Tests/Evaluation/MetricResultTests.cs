@@ -36,7 +36,7 @@ public sealed class MetricResultTests
         var result = MetricResult.Failed("faithfulness", "No supporting context found");
 
         result.MetricName.Should().Be("faithfulness");
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
         result.IsPassed.Should().BeFalse();
         result.Details.Should().ContainKey("reason");
         result.Details["reason"].Should().Be("No supporting context found");
@@ -48,7 +48,7 @@ public sealed class MetricResultTests
         var result = MetricResult.Failed("relevancy");
 
         result.MetricName.Should().Be("relevancy");
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
         result.IsPassed.Should().BeFalse();
         result.Details.Should().BeEmpty();
     }

@@ -6,6 +6,16 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Fixed
+- **Breaking: a judgement the model did not give is no longer a score of 0.** `MetricResult.Score` is `double?` and `null` when the reply could not be
+  read, held neither claims nor a score, or an input was empty; `IsEvaluated` says which it was and `Details["reason"]` why. A mean over a test set
+  no longer falls when the grader is cut off or answers in prose. Migration: leave results with `IsEvaluated == false` out of an average, or ask
+  again; `result.Score ?? 0` gives the old number.
+- **Breaking: `QAPairEvaluation.NotEvaluated` names the metrics that were asked for and not judged**, whose scores are `null` (before: 0). Such a pair passes
+  no filter. `QAPipelineResult.NotEvaluated` lists those pairs; `FilteredOutCount` and `PassRate` count judged pairs only.
+- **Verdicts and scores written as strings are read** (`"supported": "true"`, `"score": "0.8"`); a string verdict used to count as «not supported». In
+  `AnswerCoverageEvaluator` a fact with an unknown verdict makes the result not evaluated (before: missing).
+
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.144.0 -> 0.145.0, `LMSupply.Generator.Onnx` 0.144.0 -> 0.145.0.
 

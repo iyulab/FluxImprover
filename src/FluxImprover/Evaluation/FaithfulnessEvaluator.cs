@@ -122,7 +122,6 @@ public sealed class FaithfulnessEvaluator
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            var modelScore = root.TryGetProperty("score", out var s) ? s.GetDouble() : 0.0;
             var details = new Dictionary<string, object?>();
 
             // The score comes from the claim verdicts when there are any: the model's own number can disagree with its
@@ -131,10 +130,17 @@ public sealed class FaithfulnessEvaluator
             if (root.TryGetProperty("claims", out var claimArray) && claimArray.ValueKind == JsonValueKind.Array)
             {
                 foreach (var claim in claimArray.EnumerateArray())
-                    verdicts.Add(claim.TryGetProperty("supported", out var sup) && sup.ValueKind == JsonValueKind.True);
+                {
+                    if (JudgeReply.Boolean(claim, "supported") is not { } supported)
+                        return MetricResult.Failed(MetricName, "The response has a claim without a verdict");
+
+                    verdicts.Add(supported);
+                }
             }
 
-            var score = verdicts.Count > 0 ? (double)verdicts.Count(v => v) / verdicts.Count : modelScore;
+            if ((verdicts.Count > 0 ? (double)verdicts.Count(v => v) / verdicts.Count : JudgeReply.Number(root, "score")) is not { } score)
+                return MetricResult.Failed(MetricName, "The response has neither claims nor a score");
+
             if (options.IncludeDetails)
             {
                 details["scoreSource"] = verdicts.Count > 0 ? "claims" : "model";
@@ -144,7 +150,7 @@ public sealed class FaithfulnessEvaluator
 
             if (options.IncludeDetails)
             {
-                details["reasoning"] = root.TryGetProperty("reasoning", out var r) ? r.GetString() : null;
+                details["reasoning"] = JudgeReply.Text(root, "reasoning");
             }
 
             if (options.IncludeDetails && root.TryGetProperty("claims", out var claims) && claims.ValueKind == JsonValueKind.Array)
@@ -154,8 +160,8 @@ public sealed class FaithfulnessEvaluator
                 {
                     claimsList.Add(new Dictionary<string, object?>
                     {
-                        ["claim"] = claim.TryGetProperty("claim", out var c) ? c.GetString() : null,
-                        ["supported"] = claim.TryGetProperty("supported", out var sup) && sup.ValueKind == JsonValueKind.True
+                        ["claim"] = JudgeReply.Text(claim, "claim"),
+                        ["supported"] = JudgeReply.Boolean(claim, "supported")
                     });
                 }
                 details["claims"] = claimsList;

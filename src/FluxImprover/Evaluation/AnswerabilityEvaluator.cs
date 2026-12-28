@@ -131,14 +131,16 @@ public sealed class AnswerabilityEvaluator
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            var score = root.TryGetProperty("score", out var s) ? s.GetDouble() : 0.0;
+            if (JudgeReply.Number(root, "score") is not { } score)
+                return MetricResult.Failed(MetricName, "The response has no score");
+
             var details = new Dictionary<string, object?>();
 
             if (options.IncludeDetails)
             {
-                details["reasoning"] = root.TryGetProperty("reasoning", out var r) ? r.GetString() : null;
-                details["answerable"] = root.TryGetProperty("answerable", out var a) && a.GetBoolean();
-                details["evidence"] = root.TryGetProperty("evidence", out var e) ? e.GetString() : null;
+                details["reasoning"] = JudgeReply.Text(root, "reasoning");
+                details["answerable"] = JudgeReply.Boolean(root, "answerable");
+                details["evidence"] = JudgeReply.Text(root, "evidence");
             }
 
             return new MetricResult

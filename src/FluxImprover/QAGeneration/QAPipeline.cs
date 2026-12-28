@@ -42,25 +42,21 @@ public class QAPipeline
             return QAPipelineResult.Empty;
         }
 
-        // Filter if not skipped
-        IReadOnlyList<GeneratedQAPair> filtered;
         if (options.SkipFiltering)
         {
-            filtered = generated;
+            return new QAPipelineResult { QAPairs = generated, GeneratedCount = generated.Count, FilteredCount = generated.Count };
         }
-        else
-        {
-            filtered = await _filter.FilterAsync(
-                generated,
-                options.FilterOptions,
-                cancellationToken);
-        }
+
+        var filterOptions = options.FilterOptions ?? new QAFilterOptions();
+        var evaluated = await _filter.EvaluateBatchAsync(generated, filterOptions.Evaluation, cancellationToken);
+        var passed = evaluated.Where(p => QAFilterService.Passes(p, filterOptions)).ToList();
 
         return new QAPipelineResult
         {
-            QAPairs = filtered,
+            QAPairs = passed,
+            NotEvaluated = [.. evaluated.Where(p => p.Evaluation?.NotEvaluated.Count > 0)],
             GeneratedCount = generated.Count,
-            FilteredCount = filtered.Count
+            FilteredCount = passed.Count
         };
     }
 
@@ -147,12 +143,17 @@ public sealed record QAPipelineResult
     public int FilteredCount { get; init; }
 
     /// <summary>
-    /// 필터링으로 제외된 QA 쌍 수
+    /// 모델이 판정하지 못한 QA 쌍 — 통과도 탈락도 아니다. <see cref="QAFilterService.EvaluateBatchAsync"/> 로 다시 물을 수 있다.
     /// </summary>
-    public int FilteredOutCount => GeneratedCount - FilteredCount;
+    public IReadOnlyList<GeneratedQAPair> NotEvaluated { get; init; } = [];
 
     /// <summary>
-    /// 필터링 통과율
+    /// 기준에 못 미쳐 제외된 QA 쌍 수 (<see cref="NotEvaluated"/> 는 세지 않는다)
     /// </summary>
-    public double PassRate => GeneratedCount > 0 ? (double)FilteredCount / GeneratedCount : 0.0;
+    public int FilteredOutCount => GeneratedCount - FilteredCount - NotEvaluated.Count;
+
+    /// <summary>
+    /// 판정한 쌍 가운데 통과한 비율. 판정한 쌍이 없으면 0.
+    /// </summary>
+    public double PassRate => GeneratedCount > NotEvaluated.Count ? (double)FilteredCount / (GeneratedCount - NotEvaluated.Count) : 0.0;
 }

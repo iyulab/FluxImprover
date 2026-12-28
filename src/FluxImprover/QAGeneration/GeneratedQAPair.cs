@@ -81,6 +81,12 @@ public sealed record QAPairEvaluation
     public double? Answerability { get; init; }
 
     /// <summary>
+    /// 요청했지만 평가하지 못한 메트릭의 이름 (<c>Faithfulness</c> · <c>Relevancy</c> · <c>Answerability</c>). 꺼서 요청하지 않은 메트릭도 점수는
+    /// <c>null</c> 이지만 여기에는 없다.
+    /// </summary>
+    public IReadOnlyList<string> NotEvaluated { get; init; } = [];
+
+    /// <summary>
     /// 종합 점수 — 평가된(null 이 아닌) 메트릭의 평균. 평가된 메트릭이 없으면 null.
     /// </summary>
     public double? OverallScore
@@ -93,13 +99,12 @@ public sealed record QAPairEvaluation
     }
 
     /// <summary>
-    /// 평가된 모든 기준 통과 여부. 평가되지 않은(null) 메트릭은 기준에서 빠진다 —
-    /// <see cref="Options.EvaluationOptions.EnableFaithfulness"/> 등으로 끈 메트릭이 쌍을 떨어뜨리지 않는다.
-    /// 아무 메트릭도 평가되지 않았으면 통과하지 않는다.
+    /// 요청한 모든 기준 통과 여부. <see cref="Options.EvaluationOptions.EnableFaithfulness"/> 등으로 끈 메트릭은 기준에서 빠져 쌍을 떨어뜨리지 않는다.
+    /// 평가하지 못한 메트릭이 있거나(<see cref="NotEvaluated"/>) 점수가 하나도 없으면 통과하지 않는다.
     /// </summary>
     public bool PassesThresholds(double minFaithfulness = 0.5, double minRelevancy = 0.5, double minAnswerability = 0.5)
     {
-        if (Faithfulness is null && Relevancy is null && Answerability is null)
+        if (NotEvaluated.Count > 0 || (Faithfulness is null && Relevancy is null && Answerability is null))
             return false;
 
         return (Faithfulness is not { } f || f >= minFaithfulness) &&

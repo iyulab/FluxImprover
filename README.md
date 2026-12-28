@@ -241,6 +241,10 @@ Faithfulness is computed from the model's claim verdicts — supported claims ÷
 answer into atomic facts (or takes your `IReadOnlyList<string>` of facts) and judges each `supported` / `partial` /
 `missing`: score = (supported + 0.5 × partial) ÷ facts, with each verdict in `Details["facts"]`.
 
+`Score` is `null` when the model gave no readable judgement — prose instead of JSON, a reply cut off, a claim without a
+verdict — or an input was empty; `IsEvaluated` is then `false` and `Details["reason"]` says why. Leave those results out of an
+average, or ask again. `QAPipelineResult.NotEvaluated` lists such pairs, apart from the ones filtered out.
+
 The evaluators ask for no reasoning by default: `EvaluationOptions.Thinking` (default `Off`) goes to every verdict call, because
 a grader that reasons on its default can spend `MaxTokens` thinking and return no verdict. Set `Auto` (and raise `MaxTokens`) to
 let it reason.

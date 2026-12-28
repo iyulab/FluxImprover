@@ -89,13 +89,15 @@ public sealed class FaithfulnessEvaluatorTests
     }
 
     [Fact]
-    public async Task EvaluateAsync_WithEmptyContext_ReturnsZeroScore()
+    public async Task EvaluateAsync_WithEmptyContext_IsNotEvaluated()
     {
         // Arrange & Act
         var result = await _sut.EvaluateAsync(string.Empty, "Some answer", cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
+        result.IsEvaluated.Should().BeFalse();
+        result.IsPassed.Should().BeFalse();
         await _completionService.DidNotReceive().CompleteAsync(
             Arg.Any<string>(),
             Arg.Any<CompletionOptions>(),
@@ -103,17 +105,19 @@ public sealed class FaithfulnessEvaluatorTests
     }
 
     [Fact]
-    public async Task EvaluateAsync_WithEmptyAnswer_ReturnsZeroScore()
+    public async Task EvaluateAsync_WithEmptyAnswer_IsNotEvaluated()
     {
         // Arrange & Act
         var result = await _sut.EvaluateAsync("Some context", string.Empty, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
+        result.IsEvaluated.Should().BeFalse();
+        result.IsPassed.Should().BeFalse();
     }
 
     [Fact]
-    public async Task EvaluateAsync_WithInvalidJsonResponse_ReturnsZeroScore()
+    public async Task EvaluateAsync_WithInvalidJsonResponse_IsNotEvaluated()
     {
         // Arrange
         _completionService.CompleteAsync(
@@ -126,7 +130,9 @@ public sealed class FaithfulnessEvaluatorTests
         var result = await _sut.EvaluateAsync("context", "answer", cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.Score.Should().Be(0.0);
+        result.Score.Should().BeNull();
+        result.IsEvaluated.Should().BeFalse();
+        result.IsPassed.Should().BeFalse();
     }
 
     [Fact]
