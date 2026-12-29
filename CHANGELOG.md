@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.27.0] - 2026-12-29
 
 ### Changed
 - **Breaking: the model's rating decides which chunks `ChunkFiltering` keeps.** It was one vote among several text rules, so a chunk the model rated 1.0 could
@@ -31,8 +31,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
   `AnswerCoverageEvaluator` a fact with an unknown verdict makes the result not evaluated (before: missing).
 
 ### Dependencies
-- Re-pinned sibling package(s) `LMSupply.Generator` 0.144.0 -> 0.145.0, `LMSupply.Generator.Onnx` 0.144.0 -> 0.145.0.
-- Re-pinned sibling package(s) `LMSupply.Generator` 0.145.0 -> 0.146.0, `LMSupply.Generator.Onnx` 0.145.0 -> 0.146.0.
+- Re-pinned sibling package(s) `LMSupply.Generator`, `LMSupply.Generator.Onnx` 0.144.0 -> 0.146.0.
 
 ## [0.26.1] - 2026-12-10
 
