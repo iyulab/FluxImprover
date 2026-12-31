@@ -8,6 +8,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.146.0 -> 0.147.0, `LMSupply.Generator.Onnx` 0.146.0 -> 0.147.0.
+- Re-pinned sibling package(s) `LMSupply.Generator` 0.147.0 -> 0.148.0, `LMSupply.Generator.Onnx` 0.147.0 -> 0.148.0.
 
 ## [0.27.0] - 2026-12-29
 
