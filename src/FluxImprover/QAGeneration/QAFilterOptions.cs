@@ -10,9 +10,10 @@ public sealed class QAFilterOptions
     private double _minFaithfulness = 0.5;
     private double _minRelevancy = 0.5;
     private double _minAnswerability = 0.5;
+    private int? _maxUnsupportedClaims = 0;
 
     /// <summary>
-    /// 최소 충실도 점수 (기본값: 0.5)
+    /// 최소 충실도 점수 — 뒷받침된 주장의 비율 (기본값: 0.5). <see cref="MaxUnsupportedClaims"/> 와 함께 지켜야 한다.
     /// </summary>
     public double MinFaithfulness
     {
@@ -22,6 +23,20 @@ public sealed class QAFilterOptions
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 0.0);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 1.0);
             _minFaithfulness = value;
+        }
+    }
+
+    /// <summary>
+    /// 답변에서 컨텍스트가 뒷받침하지 않는 주장의 최대 수 (기본값: 0). <c>null</c> 이면 수를 보지 않고 <see cref="MinFaithfulness"/> 만 본다.
+    /// </summary>
+    public int? MaxUnsupportedClaims
+    {
+        get => _maxUnsupportedClaims;
+        init
+        {
+            if (value is { } max)
+                ArgumentOutOfRangeException.ThrowIfNegative(max, nameof(value));
+            _maxUnsupportedClaims = value;
         }
     }
 

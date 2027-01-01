@@ -241,6 +241,24 @@ Faithfulness is computed from the model's claim verdicts — supported claims ÷
 answer into atomic facts (or takes your `IReadOnlyList<string>` of facts) and judges each `supported` / `partial` /
 `missing`: score = (supported + 0.5 × partial) ÷ facts, with each verdict in `Details["facts"]`.
 
+The faithfulness score is a share, so right sentences around a wrong one raise it: three right and one wrong score 75%. That is
+why `IsPassed` also counts: one claim the context does not support (`UnsupportedClaims`) fails the answer, whatever the score.
+`EvaluationOptions.MaxUnsupportedClaims` allows some (default 0; `null` goes by the score alone), and `QAFilterOptions` has the
+same setting for the filter below. An answer the model found no claims in is judged by its score.
+
+What each setting lets through, on 120 answers of the RAGTruth test set (question answering) whose unsupported passages people
+marked, judged by gemma-4-E4B:
+
+| Passes when | Answers people found clean (60) | Answers with an unsupported passage (60) |
+|---|---|---|
+| no claim is unsupported (default) | 75% | 8% |
+| `MaxUnsupportedClaims = 1`, `PassThreshold = 0` | 95% | 45% |
+| `MaxUnsupportedClaims = null`, `PassThreshold = 0.7` | 90% | 53% |
+| `MaxUnsupportedClaims = null`, `PassThreshold = 0.5` | 100% | 82% |
+
+The default stops most wrong answers and a quarter of the clean ones. To keep more of those, send what fails to a person or a
+stronger model rather than allow a claim.
+
 `Score` is `null` when the model gave no readable judgement — prose instead of JSON, a reply cut off, a claim without a
 verdict — or an input was empty; `IsEvaluated` is then `false` and `Details["reason"]` says why. Leave those results out of an
 average, or ask again. `QAPipelineResult.NotEvaluated` lists such pairs, apart from the ones filtered out.
@@ -270,7 +288,7 @@ var pipelineOptions = new QAPipelineOptions
     GenerationOptions = new QAGenerationOptions { PairsPerChunk = 2 },
     FilterOptions = new QAFilterOptions
     {
-        MinFaithfulness = 0.7,
+        MaxUnsupportedClaims = 0,   // the default: an answer with a claim its source does not support is dropped
         MinRelevancy = 0.7,
         MinAnswerability = 0.6,
         // Which metrics the filter requests, the model settings, and how many pairs it evaluates at once

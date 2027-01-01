@@ -8,6 +8,7 @@ public sealed class EvaluationOptions
     private float? _temperature;
     private int _maxTokens = 1024;
     private float _passThreshold = 0.5f;
+    private int? _maxUnsupportedClaims = 0;
 
     /// <summary>
     /// 충실도(Faithfulness) 평가 활성화 여부 (기본값: true).
@@ -63,7 +64,7 @@ public sealed class EvaluationOptions
 
     /// <summary>
     /// 품질 통과 임계값 (0.0 ~ 1.0, 기본값: 0.5) — 평가기가 돌려주는 <see cref="Evaluation.MetricResult.PassThreshold"/> 가 되고,
-    /// <see cref="Evaluation.MetricResult.IsPassed"/> 는 점수가 이 값 이상일 때 참이다.
+    /// <see cref="Evaluation.MetricResult.IsPassed"/> 는 점수가 이 값 이상이어야 참이다. 충실도는 <see cref="MaxUnsupportedClaims"/> 도 지켜야 한다.
     /// </summary>
     public float PassThreshold
     {
@@ -73,6 +74,22 @@ public sealed class EvaluationOptions
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 0.0f);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 1.0f);
             _passThreshold = value;
+        }
+    }
+
+    /// <summary>
+    /// 충실도(Faithfulness) 평가가 통과로 보는, 컨텍스트가 뒷받침하지 않는 주장의 최대 수 (기본값: 0). <see cref="PassThreshold"/> 와 함께 지켜야
+    /// 한다. <c>null</c> 이면 수를 보지 않고 점수(뒷받침된 주장의 비율)만 본다. 거르는 기준은
+    /// <see cref="QAGeneration.QAFilterOptions.MaxUnsupportedClaims"/> 에 따로 있다.
+    /// </summary>
+    public int? MaxUnsupportedClaims
+    {
+        get => _maxUnsupportedClaims;
+        init
+        {
+            if (value is { } max)
+                ArgumentOutOfRangeException.ThrowIfNegative(max, nameof(value));
+            _maxUnsupportedClaims = value;
         }
     }
 

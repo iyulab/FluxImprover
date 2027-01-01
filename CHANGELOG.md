@@ -6,6 +6,16 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking: an answer with a claim its context does not support no longer passes the faithfulness check.** The score is the share of supported claims, so
+  one right and one wrong sentence passed the default bar of 0.5, and three right and one wrong a bar of 0.7. `MetricResult.IsPassed`, `QAFilterService`
+  and `QAPairEvaluation.PassesThresholds` now also require that no claim is unsupported. `Score` is unchanged. Migration: to accept some, set
+  `MaxUnsupportedClaims` on `EvaluationOptions` and `QAFilterOptions`; `null` goes by the score alone, as before.
+  On 120 answers of RAGTruth, judged by gemma-4-E4B, 8% of those with an unsupported passage pass now instead of 82%, and 75% of the clean ones instead of 100%.
+
+### Added
+- **`MetricResult.UnsupportedClaims` and `QAPairEvaluation.UnsupportedClaims`** count the claims the context does not support, also with `IncludeDetails` off.
+
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.146.0 -> 0.147.0, `LMSupply.Generator.Onnx` 0.146.0 -> 0.147.0.
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.147.0 -> 0.148.0, `LMSupply.Generator.Onnx` 0.147.0 -> 0.148.0.

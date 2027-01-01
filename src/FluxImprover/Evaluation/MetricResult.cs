@@ -32,9 +32,22 @@ public sealed record MetricResult
     public double PassThreshold { get; init; } = 0.5;
 
     /// <summary>
-    /// 품질 기준 통과 여부 (<see cref="Score"/> 가 <see cref="PassThreshold"/> 이상). 평가하지 못한 결과는 통과하지 않는다.
+    /// 컨텍스트가 뒷받침하지 않는 주장의 수. 주장을 나누어 판정하는 충실도(Faithfulness)에만 있고, 그 밖의 메트릭과 모델이 주장을 하나도
+    /// 돌려주지 않은 결과에서는 <c>null</c> 이다.
     /// </summary>
-    public bool IsPassed => Score >= PassThreshold;
+    public int? UnsupportedClaims { get; init; }
+
+    /// <summary>
+    /// <see cref="IsPassed"/> 가 받아들이는 <see cref="UnsupportedClaims"/> 의 최대 수 (기본값: 0). <c>null</c> 이면 수를 보지 않고 점수만 본다.
+    /// 평가기는 <see cref="Options.EvaluationOptions.MaxUnsupportedClaims"/> 를 싣는다.
+    /// </summary>
+    public int? MaxUnsupportedClaims { get; init; } = 0;
+
+    /// <summary>
+    /// 품질 기준 통과 여부 — <see cref="Score"/> 가 <see cref="PassThreshold"/> 이상이고, 뒷받침되지 않는 주장이
+    /// <see cref="MaxUnsupportedClaims"/> 개를 넘지 않는다. 평가하지 못한 결과는 통과하지 않는다.
+    /// </summary>
+    public bool IsPassed => Score >= PassThreshold && !(UnsupportedClaims > MaxUnsupportedClaims);
 
     /// <summary>
     /// 평가하지 못한 결과 생성 (점수 없음 — 통과하지 않는다)

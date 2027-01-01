@@ -332,7 +332,9 @@ public sealed record MetricResult
     public bool IsEvaluated { get; }  // Score is not null
     public IReadOnlyDictionary<string, object?> Details { get; init; }  // empty when EvaluationOptions.IncludeDetails = false
     public double PassThreshold { get; init; } = 0.5;  // set from EvaluationOptions.PassThreshold
-    public bool IsPassed { get; }  // Score >= PassThreshold
+    public int? UnsupportedClaims { get; init; }        // Faithfulness: claims the context does not support; null elsewhere
+    public int? MaxUnsupportedClaims { get; init; } = 0;  // set from EvaluationOptions.MaxUnsupportedClaims; null: no limit
+    public bool IsPassed { get; }  // Score >= PassThreshold and no more unsupported claims than allowed
 }
 ```
 
@@ -431,7 +433,6 @@ var results = await services.QAPipeline.ExecuteFromChunksBatchAsync(
         GenerationOptions = new QAGenerationOptions { PairsPerChunk = 2 },
         FilterOptions = new QAFilterOptions
         {
-            MinFaithfulness = 0.7,
             MinRelevancy = 0.7
         }
     });
@@ -593,7 +594,8 @@ public sealed record QAGenerationOptions
 ```csharp
 public sealed class QAFilterOptions
 {
-    public double MinFaithfulness { get; init; } = 0.5;
+    public double MinFaithfulness { get; init; } = 0.5;      // share of supported claims
+    public int? MaxUnsupportedClaims { get; init; } = 0;     // claims the context does not support; null: only the share counts
     public double MinRelevancy { get; init; } = 0.5;
     public double MinAnswerability { get; init; } = 0.5;
     public EvaluationOptions? Evaluation { get; init; }  // metrics to request, model settings, pairs evaluated at once
@@ -613,6 +615,7 @@ public sealed class EvaluationOptions
     public float? Temperature { get; init; }
     public int MaxTokens { get; init; } = 1024;
     public float PassThreshold { get; init; } = 0.5f;       // becomes MetricResult.PassThreshold
+    public int? MaxUnsupportedClaims { get; init; } = 0;    // Faithfulness: becomes MetricResult.MaxUnsupportedClaims
     public bool IncludeDetails { get; init; } = true;       // false: MetricResult.Details stays empty
     public bool EnableParallelProcessing { get; init; } = true;  // batch methods and QAFilterService.FilterAsync
     public int MaxDegreeOfParallelism { get; init; } = 4;

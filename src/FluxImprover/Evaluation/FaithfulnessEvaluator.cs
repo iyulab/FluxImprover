@@ -10,6 +10,8 @@ using FluxImprover.Utilities;
 /// 답변이 컨텍스트에 기반하는지 평가합니다. 모델은 답변을 주장으로 나누고 각 주장이 컨텍스트로 뒷받침되는지 판정하며,
 /// 점수는 그 판정에서 계산한다 — 지지된 주장 수 / 전체 주장 수. 주장이 하나도 없을 때만 모델이 쓴 점수를 쓴다
 /// (<see cref="MetricResult.Details"/> 의 <c>scoreSource</c> 가 <c>claims</c> / <c>model</c> 로 출처를 말한다).
+/// 점수는 비율이라 맞는 문장이 많으면 틀린 문장 하나가 묻힌다. 그래서 통과 여부(<see cref="MetricResult.IsPassed"/>)는 점수와 함께
+/// 뒷받침되지 않는 주장의 수를 본다 — 기본은 하나도 없어야 통과다(<see cref="EvaluationOptions.MaxUnsupportedClaims"/>).
 /// </summary>
 public sealed class FaithfulnessEvaluator
 {
@@ -172,6 +174,8 @@ public sealed class FaithfulnessEvaluator
                 MetricName = MetricName,
                 Score = Math.Clamp(score, 0.0, 1.0),
                 PassThreshold = options.PassThreshold,
+                UnsupportedClaims = verdicts.Count > 0 ? verdicts.Count(v => !v) : null,
+                MaxUnsupportedClaims = options.MaxUnsupportedClaims,
                 Details = details
             };
         }

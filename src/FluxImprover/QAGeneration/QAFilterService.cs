@@ -48,7 +48,7 @@ public class QAFilterService
 
     /// <summary>평가를 마친 쌍이 기준을 통과하는지.</summary>
     internal static bool Passes(GeneratedQAPair pair, QAFilterOptions options)
-        => pair.Evaluation?.PassesThresholds(options.MinFaithfulness, options.MinRelevancy, options.MinAnswerability) == true;
+        => pair.Evaluation?.PassesThresholds(options.MinFaithfulness, options.MinRelevancy, options.MinAnswerability, options.MaxUnsupportedClaims) == true;
 
     /// <summary>
     /// QA 쌍을 평가합니다 (필터링 없음).
@@ -95,11 +95,13 @@ public class QAFilterService
         var results = await Task.WhenAll(new[] { faithfulnessTask, relevancyTask, answerabilityTask }.OfType<Task<MetricResult>>())
             .ConfigureAwait(false);
 
+        var faithfulness = faithfulnessTask is null ? null : await faithfulnessTask.ConfigureAwait(false);
         return pair with
         {
             Evaluation = new QAPairEvaluation
             {
-                Faithfulness = faithfulnessTask is null ? null : (await faithfulnessTask.ConfigureAwait(false)).Score,
+                Faithfulness = faithfulness?.Score,
+                UnsupportedClaims = faithfulness?.UnsupportedClaims,
                 Relevancy = relevancyTask is null ? null : (await relevancyTask.ConfigureAwait(false)).Score,
                 Answerability = answerabilityTask is null ? null : (await answerabilityTask.ConfigureAwait(false)).Score,
                 NotEvaluated = [.. results.Where(r => !r.IsEvaluated).Select(r => r.MetricName)]
